@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Dict, List
 import numpy as np
 import pandas as pd
-from scipy.stats import shapiro, ttest_ind, mannwhitneyu
+from scipy.stats import ks_2samp, shapiro, ttest_ind, mannwhitneyu
 from analysis.feature_vector import text_to_feature_vector, compute_summary_metrics
 
 
@@ -116,6 +116,11 @@ def compare_groups(quran_df: pd.DataFrame, control_df: pd.DataFrame, metric: str
     mean_diff = np.mean(quran_values) - np.mean(control_values)
     pooled_s = pooled_std(quran_values, control_values)
     cohen_d = mean_diff / pooled_s if pooled_s > 0 else 0.0
+
+    ks_statistic = np.nan
+    ks_p_value = np.nan
+    if metric == "ritmik_duzgunluk_npvi":
+        ks_statistic, ks_p_value = ks_2samp(quran_values, control_values)
     
     return {
         "metric": metric,
@@ -123,6 +128,8 @@ def compare_groups(quran_df: pd.DataFrame, control_df: pd.DataFrame, metric: str
         "statistic": float(stat),
         "p_value": float(p_value),
         "cohen_d": float(cohen_d),
+        "ks_statistic": float(ks_statistic) if not np.isnan(ks_statistic) else np.nan,
+        "ks_p_value": float(ks_p_value) if not np.isnan(ks_p_value) else np.nan,
         "quran_mean": float(np.mean(quran_values)),
         "quran_std": float(np.std(quran_values)),
         "control_mean": float(np.mean(control_values)),
