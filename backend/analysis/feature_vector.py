@@ -114,6 +114,16 @@ def text_to_feature_vector(text: str) -> FeatureVector:
             # Nasallar çok yüksek nazal rezonansa sahip
             if harf in {'م', 'ن'}:
                 nazal = 0.95
+
+        # 2b. İdgam / İklab: nun/tanwin birleşmesi veya mimleşme
+        if _has_rule(i, rules, "idgam_gunna"):
+            nazal = max(nazal, 0.75)
+            sure *= 1.2
+        elif _has_rule(i, rules, "idgam_bilagunna"):
+            sure *= 1.1
+        elif _has_rule(i, rules, "iklab"):
+            nazal = max(nazal, 0.8)
+            sure *= 1.15
         
         # 3. Şedde (ّ): Ses iki katı kadar
         if token.sedde:
