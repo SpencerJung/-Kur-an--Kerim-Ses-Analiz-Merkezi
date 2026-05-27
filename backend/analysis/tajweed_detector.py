@@ -18,8 +18,13 @@ class KuralEslesme:
 
 
 # Tespiti Kurallar
-IHFA_HARFLERI = {'س', 'ز', 'ط', 'ش', 'ص', 'د', 'ت', 'ض', 'ل', 'ن', 
-                 'ك', 'ب', 'ج', 'ف', 'ق'}  # 15 harften 14'ü (nun hariç)
+IHFA_HARFLERI = {'ت', 'ث', 'ج', 'د', 'ذ', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ف', 'ق', 'ك'}
+
+IDGAM_GUNNALI_HARFLERI = {'ي', 'ن', 'م', 'و'}
+
+IDGAM_GUNNASIZ_HARFLERI = {'ل', 'ر'}
+
+IKLAB_HARFLERI = {'ب'}
 
 QALQALA_HARFLERI = {'ق', 'ط', 'ب', 'ج', 'د'}
 
@@ -30,6 +35,10 @@ TEFHIM_HARFLERI = {'ق', 'خ', 'ص', 'ض', 'ط', 'ظ'}
 LIQUID_HARFLERI = {'ل', 'ر'}  # Liquid sonoranter
 
 NASAL_HARFLERI = {'م', 'ن'}  # Nasals
+
+
+def _is_nun_sakin_or_tanwin(token: HarfToken) -> bool:
+    return (token.temel_harf == 'ن' and token.sukun) or token.tenvin is not None
 
 
 def detect_gunna(tokens: List[HarfToken]) -> List[KuralEslesme]:
@@ -73,17 +82,68 @@ def detect_ihfa(tokens: List[HarfToken]) -> List[KuralEslesme]:
         token = tokens[i]
         next_token = tokens[i + 1]
         
-        # Nun Sukun bulundu
-        if token.temel_harf == 'ن' and token.sukun:
-            # Sonraki harf ihfa harfi mi?
-            if next_token.temel_harf in IHFA_HARFLERI:
-                kurallar.append(KuralEslesme(
-                    kural_adi="ihfa",
-                    baslama_pozisyonu=i,
-                    bitis_pozisyonu=i + 1,
-                    aciklama=f"İhfa: نْ + {next_token.temel_harf}"
-                ))
-    
+        if _is_nun_sakin_or_tanwin(token) and next_token.temel_harf in IHFA_HARFLERI:
+            kurallar.append(KuralEslesme(
+                kural_adi="ihfa",
+                baslama_pozisyonu=i,
+                bitis_pozisyonu=i + 1,
+                aciklama=f"İhfa: nun/tanwin + {next_token.temel_harf}"
+            ))
+
+    return kurallar
+
+
+def detect_idgam(tokens: List[HarfToken]) -> List[KuralEslesme]:
+    """
+    İdgam: Nun sakin veya tenvin sonrası belirli harflerle birleşme.
+    - Gunnalı: ي ن م و
+    - Gunnasız: ل ر
+    """
+    kurallar = []
+
+    for i in range(len(tokens) - 1):
+        token = tokens[i]
+        next_token = tokens[i + 1]
+
+        if not _is_nun_sakin_or_tanwin(token):
+            continue
+
+        if next_token.temel_harf in IDGAM_GUNNALI_HARFLERI:
+            kurallar.append(KuralEslesme(
+                kural_adi="idgam_gunna",
+                baslama_pozisyonu=i,
+                bitis_pozisyonu=i + 1,
+                aciklama=f"İdgam (gunnalı): nun/tanwin + {next_token.temel_harf}"
+            ))
+        elif next_token.temel_harf in IDGAM_GUNNASIZ_HARFLERI:
+            kurallar.append(KuralEslesme(
+                kural_adi="idgam_bilagunna",
+                baslama_pozisyonu=i,
+                bitis_pozisyonu=i + 1,
+                aciklama=f"İdgam (gunnasız): nun/tanwin + {next_token.temel_harf}"
+            ))
+
+    return kurallar
+
+
+def detect_iklab(tokens: List[HarfToken]) -> List[KuralEslesme]:
+    """
+    İklab: Nun sakin veya tenvin + ب → Mimleşme ve nazal rezonans.
+    """
+    kurallar = []
+
+    for i in range(len(tokens) - 1):
+        token = tokens[i]
+        next_token = tokens[i + 1]
+
+        if _is_nun_sakin_or_tanwin(token) and next_token.temel_harf in IKLAB_HARFLERI:
+            kurallar.append(KuralEslesme(
+                kural_adi="iklab",
+                baslama_pozisyonu=i,
+                bitis_pozisyonu=i + 1,
+                aciklama="İklab: nun/tanwin + ب"
+            ))
+
     return kurallar
 
 
@@ -199,6 +259,8 @@ def detect_all_tajweed(tokens: List[HarfToken]) -> List[KuralEslesme]:
     
     all_rules.extend(detect_gunna(tokens))
     all_rules.extend(detect_ihfa(tokens))
+    all_rules.extend(detect_idgam(tokens))
+    all_rules.extend(detect_iklab(tokens))
     all_rules.extend(detect_qalqala(tokens))
     all_rules.extend(detect_med(tokens))
     all_rules.extend(detect_tefhim(tokens))
