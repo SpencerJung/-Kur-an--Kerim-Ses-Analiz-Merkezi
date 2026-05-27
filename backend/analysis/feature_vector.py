@@ -180,21 +180,20 @@ def npvi(arr: np.ndarray) -> float:
     """
     if len(arr) < 2:
         return 0.0
-    
-    diffs = np.abs(np.diff(arr))
-    mean_val = np.mean(arr)
-    
-    if mean_val == 0:
+
+    arr = np.asarray(arr, dtype=np.float64)
+    left = arr[:-1]
+    right = arr[1:]
+    pair_means = (left + right) / 2.0
+
+    if np.all(pair_means == 0):
         return 0.0
-    
-    # NPVI = (2 * sum(|Xi - Xi+1|)) / (sum(Xi + Xi+1)) * 100
-    numerator = 2 * np.sum(diffs)
-    denominator = np.sum(arr[:-1] + arr[1:])
-    
-    if denominator == 0:
-        return 0.0
-    
-    return (numerator / denominator) * 100.0
+
+    terms = np.zeros_like(pair_means, dtype=np.float64)
+    valid = pair_means != 0
+    terms[valid] = np.abs(left[valid] - right[valid]) / pair_means[valid]
+
+    return float((100.0 / (len(arr) - 1)) * np.sum(terms))
 
 
 def compute_summary_metrics(fv: FeatureVector) -> Dict:
